@@ -34,20 +34,34 @@ const Register = () => {
     setIsLoading(true);
 
     try {
-      const res = await fetch("http://localhost:5000/api/register", {
+      // Changed from /api/register to /api/auth/register
+      const res = await fetch("http://localhost:5000/api/auth/register", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(form),
+        body: JSON.stringify({
+          name: form.name,
+          email: form.email,
+          password: form.password,
+          phone: form.phone,
+          place: form.place,
+          role: form.role
+        }),
       });
 
       const data = await res.json();
 
       if (res.ok) {
+        // Store token and user data
+        if (data.token) {
+          localStorage.setItem("token", data.token);
+          localStorage.setItem("user", JSON.stringify(data.user));
+        }
+        
         toast.success(data.message || "Registered successfully!");
         setShowSuccess(true);
         setTimeout(() => {
           setShowSuccess(false);
-          navigate("/login");
+          navigate("/dashboard");
         }, 2000);
       } else {
         toast.error(data.message || "Registration failed");
@@ -62,7 +76,7 @@ const Register = () => {
 
   return (
     <div className="min-h-screen flex items-center justify-center bg-gray-50 p-4">
-      <form onSubmit={handleSubmit} className="bg-white rounded-2xl p-8 shadow-xl w-full max-w-lg">
+      <form onSubmit={handleSubmit} className="bg-white rounded-2xl p-8 shadow-xl w-full max-w-lg relative">
         {showSuccess && (
           <div className="absolute inset-0 bg-green-500/10 flex items-center justify-center z-50 rounded-2xl">
             <div className="bg-white rounded-full p-4 shadow-lg">
@@ -86,7 +100,27 @@ const Register = () => {
         <InputField icon={<MapPin />} name="place" placeholder="Your City/Place" value={form.place} onChange={handleChange} />
 
         {/* Role */}
-        <InputField icon={<Briefcase />} name="role" placeholder="Frontend / Backend / Fullstack" value={form.role} onChange={handleChange} />
+        <div className="mb-4">
+          <div className="relative">
+            <span className="absolute inset-y-0 left-0 pl-3 flex items-center text-gray-400">
+              <Briefcase />
+            </span>
+            <select
+              name="role"
+              value={form.role}
+              onChange={handleChange}
+              required
+              className="pl-10 pr-4 py-3 w-full border rounded-lg focus:ring-2 focus:ring-purple-500 focus:outline-none bg-gray-50"
+            >
+              <option value="">Select Your Role</option>
+              <option value="Frontend Developer">Frontend Developer</option>
+              <option value="Backend Developer">Backend Developer</option>
+              <option value="Full Stack Developer">Full Stack Developer</option>
+              <option value="UI/UX Designer">UI/UX Designer</option>
+              <option value="DevOps Engineer">DevOps Engineer</option>
+            </select>
+          </div>
+        </div>
 
         {/* Password */}
         <InputField icon={<Lock />} name="password" type={showPassword ? "text" : "password"} placeholder="Password" value={form.password} onChange={handleChange} isPassword togglePassword={() => setShowPassword(!showPassword)} showPassword={showPassword} />
@@ -97,7 +131,7 @@ const Register = () => {
         <button
           type="submit"
           disabled={isLoading}
-          className="w-full py-3 mt-4 rounded-lg bg-purple-600 hover:bg-purple-700 text-white font-semibold flex justify-center items-center"
+          className="w-full py-3 mt-4 rounded-lg bg-purple-600 hover:bg-purple-700 text-white font-semibold flex justify-center items-center disabled:opacity-50"
         >
           {isLoading ? (
             <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin" />
