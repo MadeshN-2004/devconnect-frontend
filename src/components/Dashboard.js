@@ -1,5 +1,6 @@
-import React, { useState, useEffect } from 'react';
-import { User, Code, Briefcase, Plus, Edit, Trash2, Save, X, Github, ExternalLink, Users, UserPlus, UserCheck, UserX, Bell, Search } from 'lucide-react';
+
+import React, { useState, useEffect, useRef } from 'react';
+import { User, Code, Briefcase, Plus, Edit, Trash2, Save, X, Github, ExternalLink, Users, UserPlus, UserCheck, UserX, Bell, Search, MessageCircle, Send, ArrowLeft, Phone, Video, MoreVertical } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'react-toastify';
 
@@ -18,6 +19,15 @@ const Dashboard = () => {
   const [sentRequests, setSentRequests] = useState([]);
   const [searchTerm, setSearchTerm] = useState('');
   const [activeConnectionTab, setActiveConnectionTab] = useState('discover');
+  
+  // Chat states
+  const [chatOpen, setChatOpen] = useState(false);
+  const [selectedChat, setSelectedChat] = useState(null);
+  const [chatMessages, setChatMessages] = useState([]);
+  const [newMessage, setNewMessage] = useState('');
+  const [chatLoading, setChatLoading] = useState(false);
+  const [onlineUsers, setOnlineUsers] = useState(new Set());
+  const messagesEndRef = useRef(null);
   
   // Form states
   const [editingProfile, setEditingProfile] = useState(false);
@@ -58,6 +68,166 @@ const Dashboard = () => {
       return JSON.parse(userData).id;
     }
     return null;
+  };
+
+  // Simulate online status (in real app, this would come from WebSocket)
+  useEffect(() => {
+    const simulateOnlineUsers = () => {
+      const randomUsers = connections
+        .slice(0, Math.floor(Math.random() * connections.length) + 1)
+        .map(conn => conn._id);
+      setOnlineUsers(new Set(randomUsers));
+    };
+
+    if (connections.length > 0) {
+      simulateOnlineUsers();
+      const interval = setInterval(simulateOnlineUsers, 30000); // Update every 30 seconds
+      return () => clearInterval(interval);
+    }
+  }, [connections]);
+
+  // Auto scroll to bottom of chat
+  useEffect(() => {
+    if (messagesEndRef.current) {
+      messagesEndRef.current.scrollIntoView({ behavior: 'smooth' });
+    }
+  }, [chatMessages]);
+
+  // Chat functions
+  const startChat = (connection) => {
+    setSelectedChat(connection);
+    setChatOpen(true);
+    loadChatMessages(connection._id);
+  };
+
+  const loadChatMessages = async (connectionId) => {
+    setChatLoading(true);
+    try {
+      // Simulate loading messages (replace with actual API call)
+      await new Promise(resolve => setTimeout(resolve, 500));
+      
+      // Mock messages - replace with actual API call
+      const mockMessages = [
+        {
+          id: 1,
+          senderId: connectionId,
+          senderName: selectedChat?.name || 'User',
+          message: 'Hey! How are you doing?',
+          timestamp: new Date(Date.now() - 3600000),
+          isOwn: false
+        },
+        {
+          id: 2,
+          senderId: getUserId(),
+          senderName: user?.name || 'You',
+          message: 'I\'m doing great! Just working on some new projects.',
+          timestamp: new Date(Date.now() - 3000000),
+          isOwn: true
+        },
+        {
+          id: 3,
+          senderId: connectionId,
+          senderName: selectedChat?.name || 'User',
+          message: 'That sounds awesome! What kind of projects are you working on?',
+          timestamp: new Date(Date.now() - 2400000),
+          isOwn: false
+        }
+      ];
+      
+      setChatMessages(mockMessages);
+    } catch (error) {
+      console.error('Error loading messages:', error);
+      toast.error('Failed to load messages');
+    } finally {
+      setChatLoading(false);
+    }
+  };
+
+  const sendMessage = async () => {
+    if (!newMessage.trim() || !selectedChat) return;
+
+    const messageData = {
+      id: Date.now(),
+      senderId: getUserId(),
+      senderName: user?.name || 'You',
+      message: newMessage.trim(),
+      timestamp: new Date(),
+      isOwn: true
+    };
+
+    // Add message to UI immediately
+    setChatMessages(prev => [...prev, messageData]);
+    setNewMessage('');
+
+    try {
+      // Here you would send the message to your backend API
+      const headers = getAuthHeaders();
+      if (!headers) return;
+
+      // Mock API call - replace with actual endpoint
+      /*
+      const res = await fetch('http://localhost:5000/api/messages/send', {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({
+          recipientId: selectedChat._id,
+          message: messageData.message
+        })
+      });
+      */
+
+      // Simulate response message after a delay
+      setTimeout(() => {
+        const responseMessage = {
+          id: Date.now() + 1,
+          senderId: selectedChat._id,
+          senderName: selectedChat.name,
+          message: getRandomResponse(),
+          timestamp: new Date(),
+          isOwn: false
+        };
+        setChatMessages(prev => [...prev, responseMessage]);
+      }, 1000 + Math.random() * 2000);
+
+    } catch (error) {
+      console.error('Error sending message:', error);
+      toast.error('Failed to send message');
+    }
+  };
+
+  const getRandomResponse = () => {
+    const responses = [
+      "That's really interesting!",
+      "I'd love to hear more about that.",
+      "Sounds like you're making great progress!",
+      "That's awesome! Keep up the good work.",
+      "I'm working on something similar too!",
+      "Would love to collaborate on that sometime.",
+      "Thanks for sharing!",
+      "That's a great point."
+    ];
+    return responses[Math.floor(Math.random() * responses.length)];
+  };
+
+  const formatTime = (date) => {
+    return new Intl.DateTimeFormat('en-US', {
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: true
+    }).format(new Date(date));
+  };
+
+  const formatDate = (date) => {
+    const today = new Date();
+    const messageDate = new Date(date);
+    
+    if (messageDate.toDateString() === today.toDateString()) {
+      return 'Today';
+    } else if (messageDate.toDateString() === new Date(today.getTime() - 86400000).toDateString()) {
+      return 'Yesterday';
+    } else {
+      return messageDate.toLocaleDateString();
+    }
   };
 
   useEffect(() => {
@@ -465,7 +635,7 @@ const Dashboard = () => {
   }
 
   return (
-    <div className="min-h-screen bg-gray-900">
+    <div className="min-h-screen bg-gray-900 relative">
       {/* Top Header */}
       <header className="bg-gray-800 border-b border-gray-700">
         <div className="px-6 py-4">
@@ -1132,8 +1302,14 @@ const Dashboard = () => {
                           {connections.map((connection) => (
                             <div key={connection._id} className="bg-gray-700 rounded-lg p-4 hover:bg-gray-600 transition-colors">
                               <div className="text-center mb-4">
-                                <div className="w-12 h-12 bg-green-600 rounded-full flex items-center justify-center text-white font-semibold text-lg mx-auto mb-2">
-                                  {connection.name?.charAt(0)?.toUpperCase() || 'U'}
+                                <div className="relative">
+                                  <div className="w-12 h-12 bg-green-600 rounded-full flex items-center justify-center text-white font-semibold text-lg mx-auto mb-2">
+                                    {connection.name?.charAt(0)?.toUpperCase() || 'U'}
+                                  </div>
+                                  {/* Online indicator */}
+                                  {onlineUsers.has(connection._id) && (
+                                    <div className="absolute -bottom-1 -right-1 w-4 h-4 bg-green-500 border-2 border-gray-700 rounded-full"></div>
+                                  )}
                                 </div>
                                 <h4 className="font-semibold text-white">
                                   {connection.name || 'Anonymous User'}
@@ -1143,56 +1319,20 @@ const Dashboard = () => {
                                 <p className="text-gray-500 text-xs mt-1">
                                   Connected on {new Date(connection.connectedAt).toLocaleDateString()}
                                 </p>
-                              </div>
-                              <button
-                                onClick={() => removeConnection(connection.connectionId)}
-                                className="w-full flex items-center justify-center space-x-2 px-4 py-2 bg-red-600 hover:bg-red-700 text-white rounded-lg font-medium transition-colors"
-                              >
-                                <UserX size={16} />
-                                <span>Remove</span>
-                              </button>
-                            </div>
-                          ))}
-                        </div>
-                      )}
-                    </div>
-                  )}
-
-                  {/* Received Requests */}
-                  {activeConnectionTab === 'requests' && (
-                    <div className="space-y-6">
-                      {receivedRequests.length === 0 ? (
-                        <div className="text-center py-12">
-                          <Bell className="mx-auto text-gray-500 mb-4" size={48} />
-                          <p className="text-gray-400">No pending connection requests.</p>
-                        </div>
-                      ) : (
-                        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                          {receivedRequests.map((request) => (
-                            <div key={request._id} className="bg-gray-700 rounded-lg p-4 hover:bg-gray-600 transition-colors">
-                              <div className="text-center mb-4">
-                                <div className="w-12 h-12 bg-yellow-600 rounded-full flex items-center justify-center text-white font-semibold text-lg mx-auto mb-2">
-                                  {request.requester.name?.charAt(0)?.toUpperCase() || 'U'}
-                                </div>
-                                <h4 className="font-semibold text-white">
-                                  {request.requester.name || 'Anonymous User'}
-                                </h4>
-                                <p className="text-yellow-400 text-sm">{request.requester.role || 'Developer'}</p>
-                                <p className="text-gray-400 text-sm">{request.requester.place || 'Location not specified'}</p>
-                                <p className="text-gray-500 text-xs mt-1">
-                                  Sent on {new Date(request.createdAt).toLocaleDateString()}
-                                </p>
+                                {onlineUsers.has(connection._id) && (
+                                  <p className="text-green-400 text-xs mt-1">Online</p>
+                                )}
                               </div>
                               <div className="flex space-x-2">
                                 <button
-                                  onClick={() => respondToRequest(request._id, 'accept')}
-                                  className="flex-1 flex items-center justify-center space-x-2 px-3 py-2 bg-green-600 hover:bg-green-700 text-white rounded-lg font-medium transition-colors"
+                                  onClick={() => startChat(connection)}
+                                  className="flex-1 flex items-center justify-center space-x-2 px-3 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg font-medium transition-colors"
                                 >
-                                  <UserCheck size={14} />
-                                  <span>Accept</span>
+                                  <MessageCircle size={14} />
+                                  <span>Chat</span>
                                 </button>
                                 <button
-                                  onClick={() => respondToRequest(request._id, 'reject')}
+                                  onClick={() => removeConnection(connection.connectionId)}
                                   className="flex-1 flex items-center justify-center space-x-2 px-3 py-2 bg-red-600 hover:bg-red-700 text-white rounded-lg font-medium transition-colors"
                                 >
                                   <UserX size={14} />
@@ -1248,6 +1388,149 @@ const Dashboard = () => {
           )}
         </main>
       </div>
+
+      {/* Chat Window */}
+      {chatOpen && selectedChat && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+          <div className="bg-gray-800 rounded-xl w-full max-w-4xl h-5/6 flex flex-col mx-4">
+            {/* Chat Header */}
+            <div className="flex items-center justify-between p-4 border-b border-gray-700">
+              <div className="flex items-center space-x-3">
+                <button
+                  onClick={() => setChatOpen(false)}
+                  className="p-2 text-gray-400 hover:text-white hover:bg-gray-700 rounded-lg transition-colors lg:hidden"
+                >
+                  <ArrowLeft size={18} />
+                </button>
+                <div className="relative">
+                  <div className="w-10 h-10 bg-blue-600 rounded-full flex items-center justify-center text-white font-semibold">
+                    {selectedChat.name?.charAt(0)?.toUpperCase() || 'U'}
+                  </div>
+                  {onlineUsers.has(selectedChat._id) && (
+                    <div className="absolute -bottom-1 -right-1 w-3 h-3 bg-green-500 border-2 border-gray-800 rounded-full"></div>
+                  )}
+                </div>
+                <div>
+                  <h3 className="font-semibold text-white">{selectedChat.name}</h3>
+                  <p className="text-sm text-gray-400">
+                    {onlineUsers.has(selectedChat._id) ? 'Online' : 'Offline'}
+                  </p>
+                </div>
+              </div>
+              <div className="flex items-center space-x-2">
+                <button className="p-2 text-gray-400 hover:text-white hover:bg-gray-700 rounded-lg transition-colors">
+                  <Phone size={18} />
+                </button>
+                <button className="p-2 text-gray-400 hover:text-white hover:bg-gray-700 rounded-lg transition-colors">
+                  <Video size={18} />
+                </button>
+                <button className="p-2 text-gray-400 hover:text-white hover:bg-gray-700 rounded-lg transition-colors">
+                  <MoreVertical size={18} />
+                </button>
+                <button
+                  onClick={() => setChatOpen(false)}
+                  className="p-2 text-gray-400 hover:text-white hover:bg-gray-700 rounded-lg transition-colors"
+                >
+                  <X size={18} />
+                </button>
+              </div>
+            </div>
+
+            {/* Messages Area */}
+            <div className="flex-1 overflow-y-auto p-4 space-y-4">
+              {chatLoading ? (
+                <div className="flex items-center justify-center h-full">
+                  <div className="animate-spin rounded-full h-8 w-8 border-2 border-blue-500 border-t-transparent"></div>
+                </div>
+              ) : (
+                <>
+                  {chatMessages.map((message, index) => {
+                    const showDate = index === 0 || 
+                      formatDate(chatMessages[index - 1].timestamp) !== formatDate(message.timestamp);
+                    
+                    return (
+                      <div key={message.id}>
+                        {showDate && (
+                          <div className="flex justify-center mb-4">
+                            <span className="px-3 py-1 bg-gray-700 text-gray-300 text-sm rounded-full">
+                              {formatDate(message.timestamp)}
+                            </span>
+                          </div>
+                        )}
+                        <div className={`flex ${message.isOwn ? 'justify-end' : 'justify-start'}`}>
+                          <div className={`max-w-xs lg:max-w-md px-4 py-2 rounded-lg ${
+                            message.isOwn 
+                              ? 'bg-blue-600 text-white' 
+                              : 'bg-gray-700 text-white'
+                          }`}>
+                            <p className="text-sm">{message.message}</p>
+                            <p className={`text-xs mt-1 ${
+                              message.isOwn ? 'text-blue-100' : 'text-gray-400'
+                            }`}>
+                              {formatTime(message.timestamp)}
+                            </p>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                  <div ref={messagesEndRef} />
+                </>
+              )}
+            </div>
+
+            {/* Message Input */}
+            <div className="p-4 border-t border-gray-700">
+              <div className="flex space-x-4">
+                <input
+                  type="text"
+                  placeholder="Type your message..."
+                  value={newMessage}
+                  onChange={(e) => setNewMessage(e.target.value)}
+                  onKeyPress={(e) => e.key === 'Enter' && !e.shiftKey && sendMessage()}
+                  className="flex-1 px-4 py-3 bg-gray-700 border border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent text-white placeholder-gray-400"
+                />
+                <button
+                  onClick={sendMessage}
+                  disabled={!newMessage.trim()}
+                  className="px-6 py-3 bg-blue-600 hover:bg-blue-700 disabled:bg-gray-600 disabled:cursor-not-allowed text-white rounded-lg font-medium transition-colors flex items-center space-x-2"
+                >
+                  <Send size={16} />
+                  <span>Send</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Chat Floating Button */}
+      {!chatOpen && connections.length > 0 && (
+        <div className="fixed bottom-6 right-6 z-40">
+          <div className="relative">
+            <button
+              onClick={() => {
+                if (connections.length === 1) {
+                  startChat(connections[0]);
+                } else {
+                  // Show a quick menu to select connection
+                  setActiveTab('connections');
+                  setActiveConnectionTab('my-connections');
+                }
+              }}
+              className="w-14 h-14 bg-blue-600 hover:bg-blue-700 text-white rounded-full shadow-lg flex items-center justify-center transition-all duration-200 hover:scale-110"
+            >
+              <MessageCircle size={24} />
+            </button>
+            {/* Online indicator */}
+            {onlineUsers.size > 0 && (
+              <div className="absolute -top-1 -right-1 w-4 h-4 bg-green-500 border-2 border-white rounded-full flex items-center justify-center">
+                <span className="text-xs text-white font-bold">{onlineUsers.size}</span>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 };
