@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { User, Code, Briefcase, Plus, Edit, Trash2, Save, X, Github, ExternalLink } from 'lucide-react';
+import { User, Code, Briefcase, Plus, Edit, Trash2, Save, X, Github, ExternalLink, Users, UserPlus, UserCheck, UserX, Bell, Search } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'react-toastify';
 
@@ -10,6 +10,14 @@ const Dashboard = () => {
   const [projects, setProjects] = useState([]);
   const [skills, setSkills] = useState([]);
   const [loading, setLoading] = useState(true);
+  
+  // Connection states
+  const [discoverUsers, setDiscoverUsers] = useState([]);
+  const [connections, setConnections] = useState([]);
+  const [receivedRequests, setReceivedRequests] = useState([]);
+  const [sentRequests, setSentRequests] = useState([]);
+  const [searchTerm, setSearchTerm] = useState('');
+  const [activeConnectionTab, setActiveConnectionTab] = useState('discover');
   
   // Form states
   const [editingProfile, setEditingProfile] = useState(false);
@@ -54,7 +62,10 @@ const Dashboard = () => {
 
   useEffect(() => {
     fetchDashboardData();
-  }, []);
+    if (activeTab === 'connections') {
+      fetchConnectionData();
+    }
+  }, [activeTab]);
 
   const fetchDashboardData = async () => {
     try {
@@ -114,6 +125,135 @@ const Dashboard = () => {
       setLoading(false);
     }
   };
+
+  // Connection functions
+  const fetchConnectionData = async () => {
+    try {
+      const headers = getAuthHeaders();
+      if (!headers) return;
+
+      // Fetch discover users
+      const discoverRes = await fetch('http://localhost:5000/api/connections/discover', {
+        headers
+      });
+      if (discoverRes.ok) {
+        const discoverData = await discoverRes.json();
+        setDiscoverUsers(discoverData.data || []);
+      }
+
+      // Fetch connections
+      const connectionsRes = await fetch('http://localhost:5000/api/connections/my-connections', {
+        headers
+      });
+      if (connectionsRes.ok) {
+        const connectionsData = await connectionsRes.json();
+        setConnections(connectionsData.data || []);
+      }
+
+      // Fetch received requests
+      const receivedRes = await fetch('http://localhost:5000/api/connections/requests/received', {
+        headers
+      });
+      if (receivedRes.ok) {
+        const receivedData = await receivedRes.json();
+        setReceivedRequests(receivedData.data || []);
+      }
+
+      // Fetch sent requests
+      const sentRes = await fetch('http://localhost:5000/api/connections/requests/sent', {
+        headers
+      });
+      if (sentRes.ok) {
+        const sentData = await sentRes.json();
+        setSentRequests(sentData.data || []);
+      }
+    } catch (error) {
+      console.error('Error fetching connection data:', error);
+      toast.error('Failed to load connection data');
+    }
+  };
+
+  const sendConnectionRequest = async (recipientId) => {
+    try {
+      const headers = getAuthHeaders();
+      if (!headers) return;
+
+      const res = await fetch('http://localhost:5000/api/connections/request', {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ recipientId })
+      });
+
+      const data = await res.json();
+
+      if (res.ok) {
+        toast.success('Connection request sent successfully!');
+        fetchConnectionData(); // Refresh data
+      } else {
+        toast.error(data.message || 'Failed to send connection request');
+      }
+    } catch (error) {
+      console.error('Error sending connection request:', error);
+      toast.error('Failed to send connection request');
+    }
+  };
+
+  const respondToRequest = async (connectionId, action) => {
+    try {
+      const headers = getAuthHeaders();
+      if (!headers) return;
+
+      const res = await fetch(`http://localhost:5000/api/connections/respond/${connectionId}`, {
+        method: 'PUT',
+        headers,
+        body: JSON.stringify({ action })
+      });
+
+      const data = await res.json();
+
+      if (res.ok) {
+        toast.success(`Connection request ${action}ed successfully!`);
+        fetchConnectionData(); // Refresh data
+      } else {
+        toast.error(data.message || 'Failed to respond to connection request');
+      }
+    } catch (error) {
+      console.error('Error responding to connection request:', error);
+      toast.error('Failed to respond to connection request');
+    }
+  };
+
+  const removeConnection = async (connectionId) => {
+    if (!window.confirm('Are you sure you want to remove this connection?')) return;
+
+    try {
+      const headers = getAuthHeaders();
+      if (!headers) return;
+
+      const res = await fetch(`http://localhost:5000/api/connections/remove/${connectionId}`, {
+        method: 'DELETE',
+        headers
+      });
+
+      if (res.ok) {
+        toast.success('Connection removed successfully!');
+        fetchConnectionData(); // Refresh data
+      } else {
+        const data = await res.json();
+        toast.error(data.message || 'Failed to remove connection');
+      }
+    } catch (error) {
+      console.error('Error removing connection:', error);
+      toast.error('Failed to remove connection');
+    }
+  };
+
+  // Filter discover users based on search term
+  const filteredDiscoverUsers = discoverUsers.filter(user => 
+    user.name?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+    user.role?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+    user.place?.toLowerCase().includes(searchTerm.toLowerCase())
+  );
 
   const updateProfile = async () => {
     try {
@@ -315,170 +455,266 @@ const Dashboard = () => {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
+      <div className="min-h-screen bg-gray-900 flex items-center justify-center">
         <div className="text-center">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto"></div>
-          <p className="mt-4 text-gray-600">Loading dashboard...</p>
+          <div className="animate-spin rounded-full h-16 w-16 border-4 border-blue-500 border-t-transparent mx-auto mb-4"></div>
+          <p className="text-gray-400 text-lg">Loading your dashboard...</p>
         </div>
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen bg-gray-50">
-      {/* Header */}
-      <div className="bg-white shadow-sm border-b">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex justify-between items-center py-6">
-            <h1 className="text-3xl font-bold text-gray-900">DevConnect Dashboard</h1>
+    <div className="min-h-screen bg-gray-900">
+      {/* Top Header */}
+      <header className="bg-gray-800 border-b border-gray-700">
+        <div className="px-6 py-4">
+          <div className="flex items-center justify-between">
             <div className="flex items-center space-x-4">
-              <div className="flex items-center space-x-2">
-                <div className="w-8 h-8 bg-blue-600 rounded-full flex items-center justify-center text-white font-semibold">
+              <div className="w-10 h-10 bg-blue-500 rounded-lg flex items-center justify-center">
+                <Code className="text-white" size={20} />
+              </div>
+              <h1 className="text-white text-xl font-semibold">DevHub</h1>
+            </div>
+            <div className="flex items-center space-x-4">
+              <div className="flex items-center space-x-3">
+                <div className="w-8 h-8 bg-gray-600 rounded-full flex items-center justify-center text-white text-sm font-medium">
                   {user?.name?.charAt(0)?.toUpperCase() || 'U'}
                 </div>
-                <span className="text-gray-700">{user?.name || 'Developer'}</span>
+                <span className="text-gray-300 text-sm">{user?.name || 'User'}</span>
               </div>
               <button
                 onClick={handleLogout}
-                className="px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 transition"
+                className="px-4 py-2 bg-red-600 hover:bg-red-700 text-white rounded-lg text-sm font-medium transition-colors"
               >
                 Logout
               </button>
             </div>
           </div>
         </div>
-      </div>
+      </header>
 
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        <div className="flex flex-col lg:flex-row gap-8">
-          {/* Sidebar */}
-          <div className="lg:w-64">
-            <nav className="bg-white rounded-lg shadow p-6">
-              <ul className="space-y-2">
-                {[
-                  { id: 'overview', label: 'Overview', icon: User },
-                  { id: 'profile', label: 'Profile', icon: User },
-                  { id: 'skills', label: 'Skills', icon: Code },
-                  { id: 'projects', label: 'Projects', icon: Briefcase }
-                ].map(({ id, label, icon: Icon }) => (
-                  <li key={id}>
-                    <button
-                      onClick={() => setActiveTab(id)}
-                      className={`w-full flex items-center space-x-3 px-3 py-2 rounded-md text-left transition-colors ${
-                        activeTab === id
-                          ? 'bg-blue-100 text-blue-700'
-                          : 'text-gray-600 hover:bg-gray-100'
-                      }`}
-                    >
-                      <Icon size={20} />
-                      <span>{label}</span>
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            </nav>
+      <div className="flex">
+        {/* Sidebar */}
+        <nav className="w-64 bg-gray-800 min-h-screen border-r border-gray-700">
+          <div className="p-4">
+            <ul className="space-y-2">
+              {[
+                { id: 'overview', label: 'Overview', icon: User },
+                { id: 'profile', label: 'Profile', icon: User },
+                { id: 'skills', label: 'Skills', icon: Code },
+                { id: 'projects', label: 'Projects', icon: Briefcase },
+                { id: 'connections', label: 'Connections', icon: Users }
+              ].map(({ id, label, icon: Icon }) => (
+                <li key={id}>
+                  <button
+                    onClick={() => setActiveTab(id)}
+                    className={`w-full flex items-center space-x-3 px-4 py-3 rounded-lg text-left transition-colors ${
+                      activeTab === id
+                        ? 'bg-blue-600 text-white'
+                        : 'text-gray-300 hover:bg-gray-700 hover:text-white'
+                    }`}
+                  >
+                    <Icon size={18} />
+                    <span className="font-medium">{label}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
           </div>
+          
+          {/* Notifications at bottom */}
+          <div className="absolute bottom-4 left-4 right-4">
+            <button className="w-full flex items-center space-x-3 px-4 py-3 text-gray-300 hover:bg-gray-700 hover:text-white rounded-lg transition-colors">
+              <Bell size={18} />
+              <span className="font-medium">Notifications</span>
+              {receivedRequests.length > 0 && (
+                <span className="ml-auto bg-red-500 text-white text-xs rounded-full h-5 w-5 flex items-center justify-center">
+                  {receivedRequests.length}
+                </span>
+              )}
+            </button>
+          </div>
+        </nav>
 
-          {/* Main Content */}
-          <div className="flex-1">
-            {/* Overview Tab */}
-            {activeTab === 'overview' && (
-              <div className="space-y-6">
-                <div className="bg-white rounded-lg shadow p-6">
-                  <h2 className="text-2xl font-bold text-gray-900 mb-4">Welcome back, {user?.name || 'Developer'}!</h2>
-                  <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                    <div className="bg-blue-50 p-4 rounded-lg">
-                      <h3 className="font-semibold text-blue-900">Total Projects</h3>
-                      <p className="text-2xl font-bold text-blue-700">{projects.length}</p>
+        {/* Main Content */}
+        <main className="flex-1 p-8">
+          {/* Overview Tab */}
+          {activeTab === 'overview' && (
+            <div className="space-y-8">
+              <div>
+                <h1 className="text-3xl font-bold text-white mb-2">Overview</h1>
+                <p className="text-gray-400">Welcome back! Here's what's happening with your projects.</p>
+              </div>
+
+              {/* Stats Cards */}
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+                <div className="bg-blue-600 rounded-xl p-6">
+                  <div className="flex items-center justify-between mb-4">
+                    <div className="text-blue-100">
+                      <p className="text-sm font-medium">Total Projects</p>
+                      <p className="text-3xl font-bold text-white">{projects.length}</p>
                     </div>
-                    <div className="bg-green-50 p-4 rounded-lg">
-                      <h3 className="font-semibold text-green-900">Total Skills</h3>
-                      <p className="text-2xl font-bold text-green-700">{skills.length}</p>
-                    </div>
-                    <div className="bg-purple-50 p-4 rounded-lg">
-                      <h3 className="font-semibold text-purple-900">Profile Status</h3>
-                      <p className="text-2xl font-bold text-purple-700">
-                        {user?.name && user?.email ? 'Complete' : 'Incomplete'}
-                      </p>
-                    </div>
+                    <Briefcase className="text-blue-200" size={24} />
                   </div>
                 </div>
 
-                {/* Recent Projects */}
-                <div className="bg-white rounded-lg shadow p-6">
-                  <h3 className="text-xl font-semibold mb-4">Recent Projects</h3>
-                  {projects.length === 0 ? (
-                    <p className="text-gray-500 text-center py-4">No projects yet. Add your first project!</p>
-                  ) : (
-                    projects.slice(0, 3).map(project => (
-                      <div key={project._id} className="flex items-center justify-between p-3 border-b last:border-b-0">
-                        <div>
-                          <h4 className="font-medium">{project.title}</h4>
-                          <p className="text-sm text-gray-600">{project.technologies}</p>
-                        </div>
-                        <span className={`px-2 py-1 text-xs rounded-full ${
-                          project.status === 'completed' ? 'bg-green-100 text-green-800' :
-                          project.status === 'active' ? 'bg-blue-100 text-blue-800' :
-                          'bg-gray-100 text-gray-800'
-                        }`}>
-                          {project.status || 'active'}
-                        </span>
-                      </div>
-                    ))
-                  )}
+                <div className="bg-green-600 rounded-xl p-6">
+                  <div className="flex items-center justify-between mb-4">
+                    <div className="text-green-100">
+                      <p className="text-sm font-medium">Skills</p>
+                      <p className="text-3xl font-bold text-white">{skills.length}</p>
+                    </div>
+                    <Code className="text-green-200" size={24} />
+                  </div>
+                </div>
+
+                <div className="bg-purple-600 rounded-xl p-6">
+                  <div className="flex items-center justify-between mb-4">
+                    <div className="text-purple-100">
+                      <p className="text-sm font-medium">Connections</p>
+                      <p className="text-3xl font-bold text-white">{connections.length}</p>
+                    </div>
+                    <Users className="text-purple-200" size={24} />
+                  </div>
+                </div>
+
+                <div className="bg-orange-600 rounded-xl p-6">
+                  <div className="flex items-center justify-between mb-4">
+                    <div className="text-orange-100">
+                      <p className="text-sm font-medium">Profile Status</p>
+                      <p className="text-lg font-bold text-white">
+                        {user?.name && user?.email ? 'Complete' : 'Incomplete'}
+                      </p>
+                    </div>
+                    <User className="text-orange-200" size={24} />
+                  </div>
                 </div>
               </div>
-            )}
 
-            {/* Profile Tab */}
-            {activeTab === 'profile' && (
-              <div className="bg-white rounded-lg shadow p-6">
-                <div className="flex justify-between items-center mb-6">
-                  <h2 className="text-2xl font-bold text-gray-900">Profile Information</h2>
-                  <button
-                    onClick={() => setEditingProfile(!editingProfile)}
-                    className="flex items-center space-x-2 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700"
-                  >
-                    <Edit size={16} />
-                    <span>{editingProfile ? 'Cancel' : 'Edit Profile'}</span>
-                  </button>
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+                {/* Recent Activity */}
+                <div className="bg-gray-800 rounded-xl p-6">
+                  <h2 className="text-xl font-semibold text-white mb-6">Recent Activity</h2>
+                  <div className="space-y-4">
+                    {projects.slice(0, 3).map((project, index) => (
+                      <div key={project._id} className="flex items-start space-x-3">
+                        <div className="w-2 h-2 bg-green-500 rounded-full mt-2"></div>
+                        <div>
+                          <p className="text-white font-medium">Completed Project: {project.title}</p>
+                          <p className="text-gray-400 text-sm">2 weeks ago</p>
+                        </div>
+                      </div>
+                    ))}
+                    
+                    {skills.slice(0, 2).map((skill, index) => (
+                      <div key={skill._id} className="flex items-start space-x-3">
+                        <div className="w-2 h-2 bg-blue-500 rounded-full mt-2"></div>
+                        <div>
+                          <p className="text-white font-medium">Added Skill: {skill.skill}</p>
+                          <p className="text-gray-400 text-sm">1 month ago</p>
+                        </div>
+                      </div>
+                    ))}
+                    
+                    {connections.slice(0, 1).map((connection, index) => (
+                      <div key={connection._id} className="flex items-start space-x-3">
+                        <div className="w-2 h-2 bg-purple-500 rounded-full mt-2"></div>
+                        <div>
+                          <p className="text-white font-medium">New Connection: {connection.name}</p>
+                          <p className="text-gray-400 text-sm">2 months ago</p>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
                 </div>
 
-                {editingProfile ? (
+                {/* Connection Requests */}
+                <div className="bg-gray-800 rounded-xl p-6">
+                  <h2 className="text-xl font-semibold text-white mb-6">Connection Requests</h2>
                   <div className="space-y-4">
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                      <input
-                        type="text"
-                        placeholder="Full Name"
-                        value={profileForm.name}
-                        onChange={(e) => setProfileForm({...profileForm, name: e.target.value})}
-                        className="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
-                      />
-                      <input
-                        type="email"
-                        placeholder="Email Address"
-                        value={profileForm.email}
-                        onChange={(e) => setProfileForm({...profileForm, email: e.target.value})}
-                        className="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
-                      />
-                      <input
-                        type="tel"
-                        placeholder="Phone Number"
-                        value={profileForm.phone}
-                        onChange={(e) => setProfileForm({...profileForm, phone: e.target.value})}
-                        className="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
-                      />
-                      <input
-                        type="text"
-                        placeholder="Location"
-                        value={profileForm.place}
-                        onChange={(e) => setProfileForm({...profileForm, place: e.target.value})}
-                        className="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
-                      />
+                    {receivedRequests.length === 0 ? (
+                      <p className="text-gray-400">No pending requests</p>
+                    ) : (
+                      receivedRequests.slice(0, 3).map((request) => (
+                        <div key={request._id} className="flex items-center space-x-4">
+                          <div className="w-10 h-10 bg-gray-600 rounded-full flex items-center justify-center text-white text-sm font-medium">
+                            {request.requester.name?.charAt(0)?.toUpperCase() || 'U'}
+                          </div>
+                          <div className="flex-1">
+                            <p className="text-white font-medium">{request.requester.name}</p>
+                            <p className="text-gray-400 text-sm">{request.requester.role}</p>
+                          </div>
+                          <div className="flex space-x-2">
+                            <button
+                              onClick={() => respondToRequest(request._id, 'accept')}
+                              className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-sm font-medium transition-colors"
+                            >
+                              Accept
+                            </button>
+                            <button
+                              onClick={() => respondToRequest(request._id, 'reject')}
+                              className="px-4 py-2 bg-gray-600 hover:bg-gray-700 text-white rounded-lg text-sm font-medium transition-colors"
+                            >
+                              Decline
+                            </button>
+                          </div>
+                        </div>
+                      ))
+                    )}
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* Profile Tab */}
+          {activeTab === 'profile' && (
+            <div className="space-y-8">
+              <div className="flex justify-between items-center">
+                <div>
+                  <h1 className="text-3xl font-bold text-white mb-2">Profile Information</h1>
+                  <p className="text-gray-400">Manage your account details and preferences.</p>
+                </div>
+                <button
+                  onClick={() => setEditingProfile(!editingProfile)}
+                  className="flex items-center space-x-2 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg font-medium transition-colors"
+                >
+                  <Edit size={16} />
+                  <span>{editingProfile ? 'Cancel' : 'Edit Profile'}</span>
+                </button>
+              </div>
+
+              <div className="bg-gray-800 rounded-xl p-8">
+                {editingProfile ? (
+                  <div className="space-y-6">
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                      {[
+                        { key: 'name', placeholder: 'Full Name', type: 'text' },
+                        { key: 'email', placeholder: 'Email Address', type: 'email' },
+                        { key: 'phone', placeholder: 'Phone Number', type: 'tel' },
+                        { key: 'place', placeholder: 'Location', type: 'text' }
+                      ].map((field) => (
+                        <div key={field.key}>
+                          <label className="block text-sm font-medium text-gray-300 mb-2">
+                            {field.placeholder}
+                          </label>
+                          <input
+                            type={field.type}
+                            placeholder={field.placeholder}
+                            value={profileForm[field.key]}
+                            onChange={(e) => setProfileForm({...profileForm, [field.key]: e.target.value})}
+                            className="w-full px-4 py-3 bg-gray-700 border border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent text-white placeholder-gray-400"
+                          />
+                        </div>
+                      ))}
+                    </div>
+                    <div>
+                      <label className="block text-sm font-medium text-gray-300 mb-2">Role</label>
                       <select
                         value={profileForm.role}
                         onChange={(e) => setProfileForm({...profileForm, role: e.target.value})}
-                        className="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
+                        className="w-full px-4 py-3 bg-gray-700 border border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent text-white"
                       >
                         <option value="">Select Role</option>
                         <option value="Frontend Developer">Frontend Developer</option>
@@ -491,14 +727,14 @@ const Dashboard = () => {
                     <div className="flex space-x-4">
                       <button
                         onClick={updateProfile}
-                        className="flex items-center space-x-2 px-6 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700"
+                        className="flex items-center space-x-2 px-6 py-3 bg-green-600 hover:bg-green-700 text-white rounded-lg font-medium transition-colors"
                       >
                         <Save size={16} />
                         <span>Save Changes</span>
                       </button>
                       <button
                         onClick={() => setEditingProfile(false)}
-                        className="flex items-center space-x-2 px-6 py-2 bg-gray-600 text-white rounded-lg hover:bg-gray-700"
+                        className="flex items-center space-x-2 px-6 py-3 bg-gray-600 hover:bg-gray-700 text-white rounded-lg font-medium transition-colors"
                       >
                         <X size={16} />
                         <span>Cancel</span>
@@ -506,277 +742,511 @@ const Dashboard = () => {
                     </div>
                   </div>
                 ) : (
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                    <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-1">Full Name</label>
-                      <p className="text-gray-900">{user?.name || 'Not provided'}</p>
-                    </div>
-                    <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-1">Email Address</label>
-                      <p className="text-gray-900">{user?.email || 'Not provided'}</p>
-                    </div>
-                    <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-1">Phone Number</label>
-                      <p className="text-gray-900">{user?.phone || 'Not provided'}</p>
-                    </div>
-                    <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-1">Location</label>
-                      <p className="text-gray-900">{user?.place || 'Not provided'}</p>
-                    </div>
-                    <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-1">Role</label>
-                      <p className="text-gray-900">{user?.role || 'Not provided'}</p>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+                    {[
+                      { label: 'Full Name', value: user?.name || 'Not provided' },
+                      { label: 'Email Address', value: user?.email || 'Not provided' },
+                      { label: 'Phone Number', value: user?.phone || 'Not provided' },
+                      { label: 'Location', value: user?.place || 'Not provided' },
+                    ].map((field) => (
+                      <div key={field.label}>
+                        <label className="block text-sm font-medium text-gray-400 mb-2">{field.label}</label>
+                        <p className="text-white text-lg">{field.value}</p>
+                      </div>
+                    ))}
+                    <div className="md:col-span-2">
+                      <label className="block text-sm font-medium text-gray-400 mb-2">Role</label>
+                      <p className="text-white text-lg">{user?.role || 'Not provided'}</p>
                     </div>
                   </div>
                 )}
               </div>
-            )}
+            </div>
+          )}
 
-            {/* Skills Tab */}
-            {activeTab === 'skills' && (
-              <div className="space-y-6">
-                {/* Add Skill Form */}
-                <div className="bg-white rounded-lg shadow p-6">
-                  <h3 className="text-xl font-semibold mb-4">Add New Skill</h3>
-                  <div className="flex space-x-4">
-                    <input
-                      type="text"
-                      placeholder="Skill name (e.g., React, Node.js)"
-                      value={newSkill.skill}
-                      onChange={(e) => setNewSkill({...newSkill, skill: e.target.value})}
-                      className="flex-1 p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
-                    />
-                    <select
-                      value={newSkill.level}
-                      onChange={(e) => setNewSkill({...newSkill, level: e.target.value})}
-                      className="p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
-                    >
-                      <option value="Beginner">Beginner</option>
-                      <option value="Intermediate">Intermediate</option>
-                      <option value="Advanced">Advanced</option>
-                      <option value="Expert">Expert</option>
-                    </select>
-                    <button
-                      onClick={addSkill}
-                      className="flex items-center space-x-2 px-6 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700"
-                    >
-                      <Plus size={16} />
-                      <span>Add</span>
-                    </button>
-                  </div>
-                </div>
+          {/* Skills Tab */}
+          {activeTab === 'skills' && (
+            <div className="space-y-8">
+              <div>
+                <h1 className="text-3xl font-bold text-white mb-2">Skills</h1>
+                <p className="text-gray-400">Manage your technical skills and expertise levels.</p>
+              </div>
 
-                {/* Skills List */}
-                <div className="bg-white rounded-lg shadow p-6">
-                  <h3 className="text-xl font-semibold mb-4">Your Skills</h3>
-                  {skills.length === 0 ? (
-                    <p className="text-gray-500 text-center py-8">No skills added yet. Add your first skill above!</p>
-                  ) : (
-                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                      {skills.map(skill => (
-                        <div key={skill._id} className="border border-gray-200 rounded-lg p-4">
-                          <div className="flex justify-between items-start mb-2">
-                            <h4 className="font-medium text-gray-900">{skill.skill}</h4>
-                            <button
-                              onClick={() => deleteSkill(skill._id)}
-                              className="text-red-500 hover:text-red-700"
-                            >
-                              <Trash2 size={16} />
-                            </button>
-                          </div>
-                          <span className={`inline-block px-2 py-1 text-xs rounded-full ${
-                            skill.level === 'Expert' ? 'bg-green-100 text-green-800' :
-                            skill.level === 'Advanced' ? 'bg-blue-100 text-blue-800' :
-                            skill.level === 'Intermediate' ? 'bg-yellow-100 text-yellow-800' :
-                            'bg-gray-100 text-gray-800'
-                          }`}>
-                            {skill.level}
-                          </span>
-                        </div>
-                      ))}
-                    </div>
-                  )}
+              {/* Add Skill Form */}
+              <div className="bg-gray-800 rounded-xl p-6">
+                <h2 className="text-xl font-semibold text-white mb-4">Add New Skill</h2>
+                <div className="flex flex-col sm:flex-row space-y-4 sm:space-y-0 sm:space-x-4">
+                  <input
+                    type="text"
+                    placeholder="Skill name (e.g., React, Node.js)"
+                    value={newSkill.skill}
+                    onChange={(e) => setNewSkill({...newSkill, skill: e.target.value})}
+                    className="flex-1 px-4 py-3 bg-gray-700 border border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent text-white placeholder-gray-400"
+                  />
+                  <select
+                    value={newSkill.level}
+                    onChange={(e) => setNewSkill({...newSkill, level: e.target.value})}
+                    className="px-4 py-3 bg-gray-700 border border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent text-white"
+                  >
+                    <option value="Beginner">Beginner</option>
+                    <option value="Intermediate">Intermediate</option>
+                    <option value="Advanced">Advanced</option>
+                    <option value="Expert">Expert</option>
+                  </select>
+                  <button
+                    onClick={addSkill}
+                    className="flex items-center justify-center space-x-2 px-6 py-3 bg-blue-600 hover:bg-blue-700 text-white rounded-lg font-medium transition-colors"
+                  >
+                    <Plus size={16} />
+                    <span>Add</span>
+                  </button>
                 </div>
               </div>
-            )}
 
-            {/* Projects Tab */}
-            {activeTab === 'projects' && (
-              <div className="space-y-6">
-                {/* Add Project Form */}
-                <div className="bg-white rounded-lg shadow p-6">
-                  <h3 className="text-xl font-semibold mb-4">Add New Project</h3>
-                  <div className="space-y-4">
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                      <input
-                        type="text"
-                        placeholder="Project Title"
-                        value={newProject.title}
-                        onChange={(e) => setNewProject({...newProject, title: e.target.value})}
-                        className="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
-                      />
-                      <input
-                        type="text"
-                        placeholder="Technologies (e.g., React, Node.js)"
-                        value={newProject.technologies}
-                        onChange={(e) => setNewProject({...newProject, technologies: e.target.value})}
-                        className="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
-                      />
-                    </div>
-                    <textarea
-                      placeholder="Project Description"
-                      rows={3}
-                      value={newProject.description}
-                      onChange={(e) => setNewProject({...newProject, description: e.target.value})}
-                      className="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
-                    />
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                      <input
-                        type="url"
-                        placeholder="GitHub Repository URL (optional)"
-                        value={newProject.githubLink}
-                        onChange={(e) => setNewProject({...newProject, githubLink: e.target.value})}
-                        className="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
-                      />
-                      <input
-                        type="url"
-                        placeholder="Live Demo URL (optional)"
-                        value={newProject.liveLink}
-                        onChange={(e) => setNewProject({...newProject, liveLink: e.target.value})}
-                        className="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
-                      />
-                    </div>
-                    <button
-                      onClick={addProject}
-                      className="flex items-center space-x-2 px-6 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700"
-                    >
-                      <Plus size={16} />
-                      <span>Add Project</span>
-                    </button>
+              {/* Skills List */}
+              <div className="bg-gray-800 rounded-xl p-6">
+                <h2 className="text-xl font-semibold text-white mb-6">Your Skills</h2>
+                {skills.length === 0 ? (
+                  <div className="text-center py-12">
+                    <Code className="mx-auto text-gray-500 mb-4" size={48} />
+                    <p className="text-gray-400">No skills added yet. Add your first skill above!</p>
                   </div>
-                </div>
+                ) : (
+                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                    {skills.map((skill) => (
+                      <div key={skill._id} className="bg-gray-700 rounded-lg p-4 hover:bg-gray-600 transition-colors">
+                        <div className="flex justify-between items-start mb-2">
+                          <h3 className="font-semibold text-white">{skill.skill}</h3>
+                          <button
+                            onClick={() => deleteSkill(skill._id)}
+                            className="text-red-400 hover:text-red-300 transition-colors"
+                          >
+                            <Trash2 size={16} />
+                          </button>
+                        </div>
+                        <span className={`inline-block px-3 py-1 text-xs font-medium rounded-full ${
+                          skill.level === 'Expert' ? 'bg-green-900 text-green-200' :
+                          skill.level === 'Advanced' ? 'bg-blue-900 text-blue-200' :
+                          skill.level === 'Intermediate' ? 'bg-yellow-900 text-yellow-200' :
+                          'bg-gray-600 text-gray-200'
+                        }`}>
+                          {skill.level}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
 
-                {/* Projects List */}
-                <div className="space-y-4">
-                  {projects.length === 0 ? (
-                    <div className="bg-white rounded-lg shadow p-8 text-center">
-                      <p className="text-gray-500">No projects added yet. Create your first project above!</p>
-                    </div>
-                  ) : (
-                    projects.map(project => (
-                      <div key={project._id} className="bg-white rounded-lg shadow p-6">
-                        {editingProject && editingProject._id === project._id ? (
-                          <div className="space-y-4">
-                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                              <input
-                                type="text"
-                                value={editingProject.title}
-                                onChange={(e) => setEditingProject({...editingProject, title: e.target.value})}
-                                className="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
-                              />
-                              <input
-                                type="text"
-                                value={editingProject.technologies}
-                                onChange={(e) => setEditingProject({...editingProject, technologies: e.target.value})}
-                                className="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
-                              />
-                            </div>
-                            <textarea
-                              rows={3}
-                              value={editingProject.description}
-                              onChange={(e) => setEditingProject({...editingProject, description: e.target.value})}
-                              className="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
+          {/* Projects Tab */}
+          {activeTab === 'projects' && (
+            <div className="space-y-8">
+              <div>
+                <h1 className="text-3xl font-bold text-white mb-2">Projects</h1>
+                <p className="text-gray-400">Showcase your work and track your development progress.</p>
+              </div>
+
+              {/* Add Project Form */}
+              <div className="bg-gray-800 rounded-xl p-6">
+                <h2 className="text-xl font-semibold text-white mb-4">Add New Project</h2>
+                <div className="space-y-6">
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <input
+                      type="text"
+                      placeholder="Project Title"
+                      value={newProject.title}
+                      onChange={(e) => setNewProject({...newProject, title: e.target.value})}
+                      className="px-4 py-3 bg-gray-700 border border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent text-white placeholder-gray-400"
+                    />
+                    <input
+                      type="text"
+                      placeholder="Technologies (e.g., React, Node.js)"
+                      value={newProject.technologies}
+                      onChange={(e) => setNewProject({...newProject, technologies: e.target.value})}
+                      className="px-4 py-3 bg-gray-700 border border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent text-white placeholder-gray-400"
+                    />
+                  </div>
+                  <textarea
+                    placeholder="Project Description"
+                    rows={3}
+                    value={newProject.description}
+                    onChange={(e) => setNewProject({...newProject, description: e.target.value})}
+                    className="w-full px-4 py-3 bg-gray-700 border border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent text-white placeholder-gray-400 resize-none"
+                  />
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <input
+                      type="url"
+                      placeholder="GitHub Repository URL (optional)"
+                      value={newProject.githubLink}
+                      onChange={(e) => setNewProject({...newProject, githubLink: e.target.value})}
+                      className="px-4 py-3 bg-gray-700 border border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent text-white placeholder-gray-400"
+                    />
+                    <input
+                      type="url"
+                      placeholder="Live Demo URL (optional)"
+                      value={newProject.liveLink}
+                      onChange={(e) => setNewProject({...newProject, liveLink: e.target.value})}
+                      className="px-4 py-3 bg-gray-700 border border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent text-white placeholder-gray-400"
+                    />
+                  </div>
+                  <button
+                    onClick={addProject}
+                    className="flex items-center space-x-2 px-6 py-3 bg-blue-600 hover:bg-blue-700 text-white rounded-lg font-medium transition-colors"
+                  >
+                    <Plus size={16} />
+                    <span>Add Project</span>
+                  </button>
+                </div>
+              </div>
+
+              {/* Projects List */}
+              <div className="space-y-6">
+                {projects.length === 0 ? (
+                  <div className="bg-gray-800 rounded-xl p-12 text-center">
+                    <Briefcase className="mx-auto text-gray-500 mb-4" size={48} />
+                    <p className="text-gray-400 text-lg">No projects added yet. Create your first project above!</p>
+                  </div>
+                ) : (
+                  projects.map((project) => (
+                    <div key={project._id} className="bg-gray-800 rounded-xl p-6 hover:bg-gray-750 transition-colors">
+                      {editingProject && editingProject._id === project._id ? (
+                        <div className="space-y-6">
+                          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <input
+                              type="text"
+                              value={editingProject.title}
+                              onChange={(e) => setEditingProject({...editingProject, title: e.target.value})}
+                              className="px-4 py-3 bg-gray-700 border border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent text-white"
                             />
-                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                              <input
-                                type="url"
-                                placeholder="GitHub Repository URL (optional)"
-                                value={editingProject.githubLink || ''}
-                                onChange={(e) => setEditingProject({...editingProject, githubLink: e.target.value})}
-                                className="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
-                              />
-                              <input
-                                type="url"
-                                placeholder="Live Demo URL (optional)"
-                                value={editingProject.liveLink || ''}
-                                onChange={(e) => setEditingProject({...editingProject, liveLink: e.target.value})}
-                                className="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
-                              />
+                            <input
+                              type="text"
+                              value={editingProject.technologies}
+                              onChange={(e) => setEditingProject({...editingProject, technologies: e.target.value})}
+                              className="px-4 py-3 bg-gray-700 border border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent text-white"
+                            />
+                          </div>
+                          <textarea
+                            rows={3}
+                            value={editingProject.description}
+                            onChange={(e) => setEditingProject({...editingProject, description: e.target.value})}
+                            className="w-full px-4 py-3 bg-gray-700 border border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent text-white resize-none"
+                          />
+                          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <input
+                              type="url"
+                              placeholder="GitHub Repository URL (optional)"
+                              value={editingProject.githubLink || ''}
+                              onChange={(e) => setEditingProject({...editingProject, githubLink: e.target.value})}
+                              className="px-4 py-3 bg-gray-700 border border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent text-white placeholder-gray-400"
+                            />
+                            <input
+                              type="url"
+                              placeholder="Live Demo URL (optional)"
+                              value={editingProject.liveLink || ''}
+                              onChange={(e) => setEditingProject({...editingProject, liveLink: e.target.value})}
+                              className="px-4 py-3 bg-gray-700 border border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent text-white placeholder-gray-400"
+                            />
+                          </div>
+                          <div className="flex space-x-4">
+                            <button
+                              onClick={updateProject}
+                              className="flex items-center space-x-2 px-6 py-3 bg-green-600 hover:bg-green-700 text-white rounded-lg font-medium transition-colors"
+                            >
+                              <Save size={16} />
+                              <span>Save</span>
+                            </button>
+                            <button
+                              onClick={() => setEditingProject(null)}
+                              className="flex items-center space-x-2 px-6 py-3 bg-gray-600 hover:bg-gray-700 text-white rounded-lg font-medium transition-colors"
+                            >
+                              <X size={16} />
+                              <span>Cancel</span>
+                            </button>
+                          </div>
+                        </div>
+                      ) : (
+                        <div>
+                          <div className="flex justify-between items-start mb-4">
+                            <div>
+                              <h3 className="text-xl font-bold text-white mb-2">{project.title}</h3>
+                              <p className="text-blue-400 font-medium">{project.technologies}</p>
                             </div>
-                            <div className="flex space-x-4">
+                            <div className="flex space-x-2">
                               <button
-                                onClick={updateProject}
-                                className="flex items-center space-x-2 px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700"
+                                onClick={() => setEditingProject(project)}
+                                className="p-2 text-blue-400 hover:text-blue-300 hover:bg-blue-900/20 rounded-lg transition-colors"
                               >
-                                <Save size={16} />
-                                <span>Save</span>
+                                <Edit size={16} />
                               </button>
                               <button
-                                onClick={() => setEditingProject(null)}
-                                className="flex items-center space-x-2 px-4 py-2 bg-gray-600 text-white rounded-lg hover:bg-gray-700"
+                                onClick={() => deleteProject(project._id)}
+                                className="p-2 text-red-400 hover:text-red-300 hover:bg-red-900/20 rounded-lg transition-colors"
                               >
-                                <X size={16} />
-                                <span>Cancel</span>
+                                <Trash2 size={16} />
                               </button>
                             </div>
                           </div>
-                        ) : (
-                          <div>
-                            <div className="flex justify-between items-start mb-4">
-                              <div>
-                                <h4 className="text-xl font-semibold text-gray-900">{project.title}</h4>
-                                <p className="text-gray-600 mt-1">{project.technologies}</p>
+                          <p className="text-gray-300 mb-4 leading-relaxed">{project.description}</p>
+                          <div className="flex space-x-4">
+                            {project.githubLink && (
+                              <a
+                                href={project.githubLink}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="flex items-center space-x-2 px-4 py-2 bg-gray-700 hover:bg-gray-600 text-white rounded-lg font-medium transition-colors"
+                              >
+                                <Github size={16} />
+                                <span>GitHub</span>
+                              </a>
+                            )}
+                            {project.liveLink && (
+                              <a
+                                href={project.liveLink}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="flex items-center space-x-2 px-4 py-2 bg-green-600 hover:bg-green-700 text-white rounded-lg font-medium transition-colors"
+                              >
+                                <ExternalLink size={16} />
+                                <span>Live Demo</span>
+                              </a>
+                            )}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  ))
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* Connections Tab */}
+          {activeTab === 'connections' && (
+            <div className="space-y-8">
+              <div>
+                <h1 className="text-3xl font-bold text-white mb-2">Connections</h1>
+                <p className="text-gray-400">Build your professional network and connect with other developers.</p>
+              </div>
+
+              {/* Connection Stats */}
+              <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
+                {[
+                  { title: 'Total Connections', value: connections.length, color: 'blue' },
+                  { title: 'Pending Requests', value: receivedRequests.length, color: 'yellow' },
+                  { title: 'Sent Requests', value: sentRequests.length, color: 'purple' },
+                  { title: 'Available Users', value: filteredDiscoverUsers.length, color: 'green' }
+                ].map((stat) => (
+                  <div key={stat.title} className={`bg-${stat.color}-600 rounded-xl p-6`}>
+                    <p className={`text-${stat.color}-100 text-sm font-medium`}>{stat.title}</p>
+                    <p className="text-2xl font-bold text-white">{stat.value}</p>
+                  </div>
+                ))}
+              </div>
+
+              {/* Connection Tabs */}
+              <div className="bg-gray-800 rounded-xl">
+                <div className="flex border-b border-gray-700 p-4">
+                  {[
+                    { id: 'discover', label: 'Discover Users' },
+                    { id: 'my-connections', label: 'My Connections' },
+                    { id: 'requests', label: `Requests (${receivedRequests.length})` },
+                    { id: 'sent', label: 'Sent Requests' }
+                  ].map(({ id, label }) => (
+                    <button
+                      key={id}
+                      onClick={() => setActiveConnectionTab(id)}
+                      className={`px-4 py-2 rounded-lg font-medium transition-colors ${
+                        activeConnectionTab === id
+                          ? 'bg-blue-600 text-white'
+                          : 'text-gray-400 hover:text-white hover:bg-gray-700'
+                      }`}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+
+                <div className="p-6">
+                  {/* Discover Users */}
+                  {activeConnectionTab === 'discover' && (
+                    <div className="space-y-6">
+                      {/* Search Bar */}
+                      <div className="relative">
+                        <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400" size={18} />
+                        <input
+                          type="text"
+                          placeholder="Search users by name, role, or location..."
+                          value={searchTerm}
+                          onChange={(e) => setSearchTerm(e.target.value)}
+                          className="w-full pl-10 pr-4 py-3 bg-gray-700 border border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent text-white placeholder-gray-400"
+                        />
+                      </div>
+
+                      {filteredDiscoverUsers.length === 0 ? (
+                        <div className="text-center py-12">
+                          <Search className="mx-auto text-gray-500 mb-4" size={48} />
+                          <p className="text-gray-400">
+                            {searchTerm ? 'No users found matching your search.' : 'No new users to discover right now.'}
+                          </p>
+                        </div>
+                      ) : (
+                        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                          {filteredDiscoverUsers.map((discoverUser) => (
+                            <div key={discoverUser._id} className="bg-gray-700 rounded-lg p-4 hover:bg-gray-600 transition-colors">
+                              <div className="text-center mb-4">
+                                <div className="w-12 h-12 bg-blue-600 rounded-full flex items-center justify-center text-white font-semibold text-lg mx-auto mb-2">
+                                  {discoverUser.name?.charAt(0)?.toUpperCase() || 'U'}
+                                </div>
+                                <h4 className="font-semibold text-white">
+                                  {discoverUser.name || 'Anonymous User'}
+                                </h4>
+                                <p className="text-blue-400 text-sm">{discoverUser.role || 'Developer'}</p>
+                                <p className="text-gray-400 text-sm">{discoverUser.place || 'Location not specified'}</p>
+                              </div>
+                              <button
+                                onClick={() => sendConnectionRequest(discoverUser._id)}
+                                className="w-full flex items-center justify-center space-x-2 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg font-medium transition-colors"
+                              >
+                                <UserPlus size={16} />
+                                <span>Connect</span>
+                              </button>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {/* My Connections */}
+                  {activeConnectionTab === 'my-connections' && (
+                    <div className="space-y-6">
+                      {connections.length === 0 ? (
+                        <div className="text-center py-12">
+                          <Users className="mx-auto text-gray-500 mb-4" size={48} />
+                          <p className="text-gray-400">No connections yet. Start connecting with other developers!</p>
+                        </div>
+                      ) : (
+                        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                          {connections.map((connection) => (
+                            <div key={connection._id} className="bg-gray-700 rounded-lg p-4 hover:bg-gray-600 transition-colors">
+                              <div className="text-center mb-4">
+                                <div className="w-12 h-12 bg-green-600 rounded-full flex items-center justify-center text-white font-semibold text-lg mx-auto mb-2">
+                                  {connection.name?.charAt(0)?.toUpperCase() || 'U'}
+                                </div>
+                                <h4 className="font-semibold text-white">
+                                  {connection.name || 'Anonymous User'}
+                                </h4>
+                                <p className="text-green-400 text-sm">{connection.role || 'Developer'}</p>
+                                <p className="text-gray-400 text-sm">{connection.place || 'Location not specified'}</p>
+                                <p className="text-gray-500 text-xs mt-1">
+                                  Connected on {new Date(connection.connectedAt).toLocaleDateString()}
+                                </p>
+                              </div>
+                              <button
+                                onClick={() => removeConnection(connection.connectionId)}
+                                className="w-full flex items-center justify-center space-x-2 px-4 py-2 bg-red-600 hover:bg-red-700 text-white rounded-lg font-medium transition-colors"
+                              >
+                                <UserX size={16} />
+                                <span>Remove</span>
+                              </button>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {/* Received Requests */}
+                  {activeConnectionTab === 'requests' && (
+                    <div className="space-y-6">
+                      {receivedRequests.length === 0 ? (
+                        <div className="text-center py-12">
+                          <Bell className="mx-auto text-gray-500 mb-4" size={48} />
+                          <p className="text-gray-400">No pending connection requests.</p>
+                        </div>
+                      ) : (
+                        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                          {receivedRequests.map((request) => (
+                            <div key={request._id} className="bg-gray-700 rounded-lg p-4 hover:bg-gray-600 transition-colors">
+                              <div className="text-center mb-4">
+                                <div className="w-12 h-12 bg-yellow-600 rounded-full flex items-center justify-center text-white font-semibold text-lg mx-auto mb-2">
+                                  {request.requester.name?.charAt(0)?.toUpperCase() || 'U'}
+                                </div>
+                                <h4 className="font-semibold text-white">
+                                  {request.requester.name || 'Anonymous User'}
+                                </h4>
+                                <p className="text-yellow-400 text-sm">{request.requester.role || 'Developer'}</p>
+                                <p className="text-gray-400 text-sm">{request.requester.place || 'Location not specified'}</p>
+                                <p className="text-gray-500 text-xs mt-1">
+                                  Sent on {new Date(request.createdAt).toLocaleDateString()}
+                                </p>
                               </div>
                               <div className="flex space-x-2">
                                 <button
-                                  onClick={() => setEditingProject(project)}
-                                  className="p-2 text-blue-600 hover:bg-blue-50 rounded-lg"
+                                  onClick={() => respondToRequest(request._id, 'accept')}
+                                  className="flex-1 flex items-center justify-center space-x-2 px-3 py-2 bg-green-600 hover:bg-green-700 text-white rounded-lg font-medium transition-colors"
                                 >
-                                  <Edit size={16} />
+                                  <UserCheck size={14} />
+                                  <span>Accept</span>
                                 </button>
                                 <button
-                                  onClick={() => deleteProject(project._id)}
-                                  className="p-2 text-red-600 hover:bg-red-50 rounded-lg"
+                                  onClick={() => respondToRequest(request._id, 'reject')}
+                                  className="flex-1 flex items-center justify-center space-x-2 px-3 py-2 bg-red-600 hover:bg-red-700 text-white rounded-lg font-medium transition-colors"
                                 >
-                                  <Trash2 size={16} />
+                                  <UserX size={14} />
+                                  <span>Reject</span>
                                 </button>
                               </div>
                             </div>
-                            <p className="text-gray-700 mb-4">{project.description}</p>
-                            <div className="flex space-x-4">
-                              {project.githubLink && (
-                                <a
-                                  href={project.githubLink}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  className="flex items-center space-x-2 px-4 py-2 bg-gray-900 text-white rounded-lg hover:bg-gray-800"
-                                >
-                                  <Github size={16} />
-                                  <span>GitHub</span>
-                                </a>
-                              )}
-                              {project.liveLink && (
-                                <a
-                                  href={project.liveLink}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  className="flex items-center space-x-2 px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700"
-                                >
-                                  <ExternalLink size={16} />
-                                  <span>Live Demo</span>
-                                </a>
-                              )}
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {/* Sent Requests */}
+                  {activeConnectionTab === 'sent' && (
+                    <div className="space-y-6">
+                      {sentRequests.length === 0 ? (
+                        <div className="text-center py-12">
+                          <UserPlus className="mx-auto text-gray-500 mb-4" size={48} />
+                          <p className="text-gray-400">No sent requests. Start connecting with other users!</p>
+                        </div>
+                      ) : (
+                        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                          {sentRequests.map((request) => (
+                            <div key={request._id} className="bg-gray-700 rounded-lg p-4">
+                              <div className="text-center mb-4">
+                                <div className="w-12 h-12 bg-purple-600 rounded-full flex items-center justify-center text-white font-semibold text-lg mx-auto mb-2">
+                                  {request.recipient.name?.charAt(0)?.toUpperCase() || 'U'}
+                                </div>
+                                <h4 className="font-semibold text-white">
+                                  {request.recipient.name || 'Anonymous User'}
+                                </h4>
+                                <p className="text-purple-400 text-sm">{request.recipient.role || 'Developer'}</p>
+                                <p className="text-gray-400 text-sm">{request.recipient.place || 'Location not specified'}</p>
+                                <p className="text-gray-500 text-xs mt-1">
+                                  Sent on {new Date(request.createdAt).toLocaleDateString()}
+                                </p>
+                              </div>
+                              <div className="text-center">
+                                <span className="inline-block px-3 py-1 bg-yellow-900 text-yellow-200 rounded-full text-sm font-medium">
+                                  Pending Response
+                                </span>
+                              </div>
                             </div>
-                          </div>
-                        )}
-                      </div>
-                    ))
+                          ))}
+                        </div>
+                      )}
+                    </div>
                   )}
                 </div>
               </div>
-            )}
-          </div>
-        </div>
+            </div>
+          )}
+        </main>
       </div>
     </div>
   );
